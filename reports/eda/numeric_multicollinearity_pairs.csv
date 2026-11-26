@@ -1,0 +1,11 @@
+feature_a,feature_b,abs_corr
+JobLevel,MonthlyIncome,0.95
+JobLevel,TotalWorkingYears,0.782
+PercentSalaryHike,PerformanceRating,0.774
+MonthlyIncome,TotalWorkingYears,0.773
+YearsAtCompany,YearsWithCurrManager,0.769
+YearsAtCompany,YearsInCurrentRole,0.759
+YearsInCurrentRole,YearsWithCurrManager,0.714
+Age,TotalWorkingYears,0.68
+TotalWorkingYears,YearsAtCompany,0.628
+YearsAtCompany,YearsSinceLastPromotion,0.618

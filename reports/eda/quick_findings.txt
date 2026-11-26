@@ -1,0 +1,6 @@
+Rows: 1470
+Columns: 35
+Duplicate rows: 0
+Constant columns: EmployeeCount, Over18, StandardHours
+Potential unique identifiers: EmployeeNumber
+Missing cells: 0
