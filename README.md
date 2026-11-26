@@ -21,8 +21,6 @@ reports/
   results/                 metrics tables (JSON/CSV) from train.py and benchmark.py
 models/                    saved model artifacts (gitignored)
 docs/
-  codex_plan.md            original planning doc (historical)
-  claude_plan.md           feature-candidate reasoning before training
   results.md               final write-up: methodology, metrics, benchmark comparison, conclusions
 ```
 
