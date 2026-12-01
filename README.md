@@ -1,27 +1,37 @@
 # Employee Attrition Prediction
 
-Predicting employee attrition on the IBM HR Analytics dataset, using a **gradient boosting classifier** (`sklearn.ensemble.GradientBoostingClassifier`) as the fixed primary model, benchmarked against other algorithms for context.
+Predicting employee attrition on the IBM HR Analytics dataset, using a **gradient boosting classifier** (`sklearn.ensemble.GradientBoostingClassifier`, hyperparameter-tuned) as the fixed primary model, benchmarked against other algorithms for context.
+
+See `docs/results.md` for the full write-up: methodology, hyperparameter tuning, the class-weighting experiment, threshold selection, final metrics, interpretability, and benchmark comparison.
 
 ## Project structure
 
 ```
 data/
   raw/                     original CSV (do not edit)
-  processed/feature_variants/   candidate feature tables (no fitted model, no leakage)
 scripts/
-  eda.py                   column overview, target balance, per-feature attrition rates
-  eda_supplement.py        numeric-target correlation + multicollinearity pairs
-  feature_variants.py      baseline / tenure-engineered / integer-coded candidates
-  feature_variants_v2.py   composite-ratio / multicollinearity-reduced candidates
-  train.py                 train + evaluate GradientBoostingClassifier on chosen candidates
-  benchmark.py             same split/metrics for comparison models (LightGBM, XGBoost, RandomForest, LogisticRegression)
+  eda.py                   column overview, target balance, per-feature attrition rates (CSV)
+  eda_supplement.py        numeric-target correlation + multicollinearity pairs (CSV)
+  eda_plots.py             presentation-ready EDA charts (PNG)
+  viz_style.py             shared chart style/palette for every figure in the project
+  features.py              raw data loading + leak-free sklearn ColumnTransformer preprocessor
+  train.py                 70/15/15 split, hyperparameter search, class-weighting experiment,
+                            validation-set threshold selection, test-set evaluation,
+                            built-in + permutation importance
+  benchmark.py             same split/preprocessing for RandomForest, LogisticRegression,
+                            XGBoost, LightGBM (context only, not tuned)
 reports/
   eda/                     EDA output CSVs
-  figures/                 evaluation plots (confusion matrix, ROC/PR curves, feature importance)
-  results/                 metrics tables (JSON/CSV) from train.py and benchmark.py
-models/                    saved model artifacts (gitignored)
+  figures/
+    eda/                   EDA charts for the presentation deck
+    baseline/              confusion matrix, ROC/PR curves, both importance charts
+    benchmark_roc_auc.png  model comparison chart
+  results/
+    baseline/              metrics.json, threshold scan, importances, test predictions
+    benchmark_summary.{csv,json}
+models/                    saved model pipeline (gitignored; regenerate via train.py)
 docs/
-  results.md               final write-up: methodology, metrics, benchmark comparison, conclusions
+  results.md               final write-up
 ```
 
 ## Reproducing the pipeline
@@ -31,13 +41,12 @@ pip install -r requirements.txt
 
 python scripts/eda.py
 python scripts/eda_supplement.py
-python scripts/feature_variants.py
-python scripts/feature_variants_v2.py
+python scripts/eda_plots.py
 python scripts/train.py
 python scripts/benchmark.py
 ```
 
-See `docs/results.md` for the final metrics and conclusions.
+All feature engineering/encoding happens inside `scripts/features.py`'s `ColumnTransformer`, fit only on the training split inside each `Pipeline` — never on the full dataset. See `docs/results.md` for the final metrics and conclusions.
 
 ## Dataset
 
