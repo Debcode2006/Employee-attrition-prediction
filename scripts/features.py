@@ -34,26 +34,6 @@ def load_raw() -> tuple[pd.DataFrame, pd.Series]:
     return X, y
 
 
-def add_composite_ratios(X: pd.DataFrame) -> pd.DataFrame:
-    """Satisfaction index + promotion-stagnation + job-hopping ratios, on top
-    of the raw columns (kept so the model can decide if they add anything).
-    Pure row-wise arithmetic on already-observed columns -- safe to compute
-    before the split, unlike encoding, since it uses no cross-row statistic."""
-    X = X.copy()
-    satisfaction_cols = ["JobSatisfaction", "EnvironmentSatisfaction", "RelationshipSatisfaction", "WorkLifeBalance"]
-    if set(satisfaction_cols).issubset(X.columns):
-        X["SatisfactionIndex"] = X[satisfaction_cols].mean(axis=1)
-    if {"YearsSinceLastPromotion", "YearsAtCompany"}.issubset(X.columns):
-        X["PromotionStagnationRatio"] = (
-            X["YearsSinceLastPromotion"] / X["YearsAtCompany"].where(X["YearsAtCompany"] > 0)
-        ).fillna(0)
-    if {"NumCompaniesWorked", "TotalWorkingYears"}.issubset(X.columns):
-        X["JobHoppingRate"] = (
-            X["NumCompaniesWorked"] / X["TotalWorkingYears"].where(X["TotalWorkingYears"] > 0)
-        ).fillna(0)
-    return X
-
-
 def build_preprocessor(X: pd.DataFrame, scale_numeric: bool = False) -> ColumnTransformer:
     """ColumnTransformer that one-hot encodes nominal columns and leaves
     numeric columns as-is (or scales them, for linear models). Fit this only
