@@ -7,3 +7,5 @@ venv/
 .DS_Store
 models/*.joblib
 models/*.pkl
+presentation/node_modules/
+presentation/qa_render/
