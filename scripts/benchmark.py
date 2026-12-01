@@ -1,19 +1,24 @@
 """Benchmark the fixed primary model (sklearn GradientBoostingClassifier)
-against other algorithms on the same train/test split and metrics, purely to
-contextualize how much headroom it leaves on the table. These benchmark
-models do not replace GradientBoostingClassifier as the project's model.
+against other algorithms, on the same train/test split and preprocessing
+pipeline, purely to contextualize how much headroom it leaves on the table.
+These benchmark models do not replace GradientBoostingClassifier as the
+project's model, and are not tuned -- reasonable defaults only, since this is
+context, not a competing model search.
 
-Run from the project root:
+Uses the same raw features and 70/15/15 split as scripts/train.py (same
+random_state, so the splits are identical). Encoding is fit inside each
+model's own Pipeline, on the training split only -- no leakage. Evaluated
+once on the held-out test split at the default 0.5 threshold, since no
+candidate-specific threshold has been tuned for these.
+
+Run from the project root (after scripts/train.py):
     python scripts/benchmark.py
 
-Uses the winning feature candidate from scripts/train.py (read from
-reports/results/gbm_candidate_summary.json) so the comparison is apples to
-apples with the chosen GBM result. Writes reports/results/benchmark_summary.csv
-and reports/results/benchmark_summary.json.
+Writes reports/results/benchmark_summary.csv and .json, and a comparison
+chart to reports/figures/benchmark_roc_auc.png.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pandas as pd
@@ -27,31 +32,21 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
-TARGET = "Attrition"
-FEATURE_DIR = Path("data/processed/feature_variants")
+from features import build_preprocessor, load_raw
+from train import RANDOM_STATE, make_splits
+from viz_style import CATEGORICAL, apply_style, save
+import matplotlib.pyplot as plt
+
 RESULTS_DIR = Path("reports/results")
-RANDOM_STATE = 42
+FIGURES_DIR = Path("reports/figures")
 
 
-def pick_winning_candidate() -> str:
-    summary_path = RESULTS_DIR / "gbm_candidate_summary.json"
-    if not summary_path.exists():
-        raise FileNotFoundError("Run scripts/train.py first to produce gbm_candidate_summary.json")
-    summary = json.loads(summary_path.read_text(encoding="utf-8"))
-    return max(summary, key=lambda name: summary[name]["cv_roc_auc_mean"])
-
-
-def evaluate(name: str, model, X_train, X_test, y_train, y_test, scale: bool = False) -> dict:
-    if scale:
-        scaler = StandardScaler()
-        X_train = scaler.fit_transform(X_train)
-        X_test = scaler.transform(X_test)
-    model.fit(X_train, y_train)
-    proba = model.predict_proba(X_test)[:, 1]
+def evaluate(name: str, pipeline: Pipeline, X_train, X_test, y_train, y_test) -> dict:
+    pipeline.fit(X_train, y_train)
+    proba = pipeline.predict_proba(X_test)[:, 1]
     pred = (proba >= 0.5).astype(int)
     return {
         "model": name,
@@ -65,52 +60,66 @@ def evaluate(name: str, model, X_train, X_test, y_train, y_test, scale: bool = F
 
 
 def main() -> None:
-    candidate = pick_winning_candidate()
-    print(f"Benchmarking against the winning GBM candidate: {candidate}")
+    apply_style()
+    X, y = load_raw()
+    X_train, X_val, X_test, y_train, y_val, y_test = make_splits(X, y)
+    # Train + validation combined: benchmarks aren't tuned, so there's no
+    # separate validation use for them -- they get the same total training
+    # data as the primary model's train+val, test stays identical and untouched.
+    X_fit = pd.concat([X_train, X_val])
+    y_fit = pd.concat([y_train, y_val])
 
-    frame = pd.read_csv(FEATURE_DIR / f"{candidate}.csv")
-    y = frame.pop(TARGET)
-    X_train, X_test, y_train, y_test = train_test_split(
-        frame, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE
-    )
+    tree_prep = build_preprocessor(X)
+    linear_prep = build_preprocessor(X, scale_numeric=True)
 
-    rows = []
-    rows.append(evaluate(
-        "GradientBoostingClassifier (primary)",
-        GradientBoostingClassifier(random_state=RANDOM_STATE),
-        X_train, X_test, y_train, y_test,
-    ))
-    rows.append(evaluate(
-        "RandomForestClassifier",
-        RandomForestClassifier(n_estimators=300, random_state=RANDOM_STATE),
-        X_train, X_test, y_train, y_test,
-    ))
-    rows.append(evaluate(
-        "LogisticRegression",
-        LogisticRegression(max_iter=2000, random_state=RANDOM_STATE),
-        X_train, X_test, y_train, y_test,
-        scale=True,
-    ))
-    rows.append(evaluate(
-        "XGBClassifier",
-        XGBClassifier(
-            n_estimators=200, max_depth=3, learning_rate=0.1,
-            eval_metric="logloss", random_state=RANDOM_STATE,
+    rows = [
+        evaluate(
+            "GradientBoostingClassifier (primary, untuned)",
+            Pipeline([("prep", tree_prep), ("model", GradientBoostingClassifier(random_state=RANDOM_STATE))]),
+            X_fit, X_test, y_fit, y_test,
         ),
-        X_train, X_test, y_train, y_test,
-    ))
-    rows.append(evaluate(
-        "LGBMClassifier",
-        LGBMClassifier(random_state=RANDOM_STATE, verbosity=-1),
-        X_train, X_test, y_train, y_test,
-    ))
+        evaluate(
+            "RandomForestClassifier",
+            Pipeline([("prep", tree_prep), ("model", RandomForestClassifier(n_estimators=300, random_state=RANDOM_STATE))]),
+            X_fit, X_test, y_fit, y_test,
+        ),
+        evaluate(
+            "LogisticRegression",
+            Pipeline([("prep", linear_prep), ("model", LogisticRegression(max_iter=2000, random_state=RANDOM_STATE))]),
+            X_fit, X_test, y_fit, y_test,
+        ),
+        evaluate(
+            "XGBClassifier",
+            Pipeline([("prep", tree_prep), ("model", XGBClassifier(
+                n_estimators=200, max_depth=3, learning_rate=0.1,
+                eval_metric="logloss", random_state=RANDOM_STATE,
+            ))]),
+            X_fit, X_test, y_fit, y_test,
+        ),
+        evaluate(
+            "LGBMClassifier",
+            Pipeline([("prep", tree_prep), ("model", LGBMClassifier(random_state=RANDOM_STATE, verbosity=-1))]),
+            X_fit, X_test, y_fit, y_test,
+        ),
+    ]
 
     summary = pd.DataFrame(rows).set_index("model")
-    summary.insert(0, "feature_candidate", candidate)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     summary.to_csv(RESULTS_DIR / "benchmark_summary.csv")
     summary.reset_index().to_json(RESULTS_DIR / "benchmark_summary.json", orient="records", indent=2)
     print(summary.round(3))
+
+    ordered = summary["roc_auc"].sort_values()
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    colors = [CATEGORICAL[1] if "primary" in m else CATEGORICAL[0] for m in ordered.index]
+    bars = ax.barh(ordered.index, ordered.values, color=colors, height=0.55)
+    for bar, value in zip(bars, ordered.values):
+        ax.text(value + 0.003, bar.get_y() + bar.get_height() / 2, f"{value:.3f}", va="center", fontsize=9)
+    ax.set_xlim(0.5, max(ordered.values) * 1.08)
+    ax.set_xlabel("Test ROC-AUC")
+    ax.set_title("Model benchmark (same split & preprocessing, untuned)")
+    ax.grid(axis="y", visible=False)
+    save(fig, FIGURES_DIR / "benchmark_roc_auc.png")
 
 
 if __name__ == "__main__":

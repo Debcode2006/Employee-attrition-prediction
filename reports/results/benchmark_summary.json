@@ -1,0 +1,47 @@
+[
+  {
+    "model":"GradientBoostingClassifier (primary, untuned)",
+    "roc_auc":0.7825825826,
+    "pr_auc":0.5211895674,
+    "accuracy_at_0.5":0.8597285068,
+    "precision_yes_at_0.5":0.7272727273,
+    "recall_yes_at_0.5":0.2222222222,
+    "f1_yes_at_0.5":0.3404255319
+  },
+  {
+    "model":"RandomForestClassifier",
+    "roc_auc":0.7741741742,
+    "pr_auc":0.4736593784,
+    "accuracy_at_0.5":0.8416289593,
+    "precision_yes_at_0.5":0.5714285714,
+    "recall_yes_at_0.5":0.1111111111,
+    "f1_yes_at_0.5":0.1860465116
+  },
+  {
+    "model":"LogisticRegression",
+    "roc_auc":0.8384384384,
+    "pr_auc":0.628693531,
+    "accuracy_at_0.5":0.8687782805,
+    "precision_yes_at_0.5":0.6842105263,
+    "recall_yes_at_0.5":0.3611111111,
+    "f1_yes_at_0.5":0.4727272727
+  },
+  {
+    "model":"XGBClassifier",
+    "roc_auc":0.7812312312,
+    "pr_auc":0.4930185485,
+    "accuracy_at_0.5":0.8552036199,
+    "precision_yes_at_0.5":0.6666666667,
+    "recall_yes_at_0.5":0.2222222222,
+    "f1_yes_at_0.5":0.3333333333
+  },
+  {
+    "model":"LGBMClassifier",
+    "roc_auc":0.7912912913,
+    "pr_auc":0.5209387472,
+    "accuracy_at_0.5":0.8461538462,
+    "precision_yes_at_0.5":0.5833333333,
+    "recall_yes_at_0.5":0.1944444444,
+    "f1_yes_at_0.5":0.2916666667
+  }
+]
